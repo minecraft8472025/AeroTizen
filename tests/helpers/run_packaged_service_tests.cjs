@@ -14,6 +14,7 @@ execFileSync(
     "tests/artmode.test.cjs",
     "tests/watcher.test.cjs",
     "tests/home_store.test.cjs",
+    "tests/native_home_control.test.cjs",
     "tests/ip_control_probe.test.cjs",
   ],
   { cwd: root, stdio: "inherit", env: { ...process.env, AEROTIZEN_TEST_SERVICE_BUNDLE: "1" } },

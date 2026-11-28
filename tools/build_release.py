@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 TIZEN = "{http://tizen.org/ns/widgets}"
+SERVICE_REQUIRE = re.compile(r"""require\(\s*["'](\./[^"']+)["']\s*\)""")
 
 
 def check_version(value):
@@ -36,6 +37,29 @@ def checksum(path):
 
 def write_checksums(path, assets):
     path.write_text("".join(f"{checksum(asset)}  {asset.name}\n" for asset in assets), encoding="utf-8")
+
+
+def service_runtime(widget, launcher):
+    """Return declared service entries and their local runtime imports."""
+    pending = []
+    for service in widget.findall(f"{TIZEN}service"):
+        content = service.find(f"{TIZEN}content")
+        source = content.get("src") if content is not None else None
+        if source and source.startswith("service/") and source.endswith(".js"):
+            pending.append(source)
+    selected = set()
+    while pending:
+        name = pending.pop()
+        if name in selected:
+            continue
+        path = launcher / name
+        if not path.is_file():
+            raise ValueError(f"Launcher is missing required runtime file {name}")
+        selected.add(name)
+        for target in SERVICE_REQUIRE.findall(path.read_text(encoding="utf-8")):
+            module = target[2:]
+            pending.append("service/" + (module if module.endswith(".js") else module + ".js"))
+    return sorted(selected)
 
 
 def build_launcher(root, output, tag=None):
@@ -81,11 +105,10 @@ def build_launcher(root, output, tag=None):
             "licenses/lucide-preact.txt",
         )
     ]
-    services = widget.findall(f"{TIZEN}service")
+    services = service_runtime(widget, launcher)
     for directory, suffix in (("css", ".css"), ("js", ".js")):
         files.extend((launcher / directory).rglob(f"*{suffix}"))
-    if services:
-        files.extend((launcher / "service").rglob("*.js"))
+    files.extend(launcher / name for name in services)
     files.extend(path for path in (launcher / "fonts").rglob("*") if path.is_file())
     fireplace = launcher / "assets/fireplace"
     files.extend(fireplace / name for name in ("fire.gif", "CREDITS.md", "MANIFEST.json", "LICENSE.txt"))
@@ -97,16 +120,7 @@ def build_launcher(root, output, tag=None):
         weather = launcher / "assets/weather"
         files.extend(weather / f"{scene}.jpg" for scene in scenes)
         files.extend(weather / name for name in ("CREDITS.md", "MANIFEST.json"))
-    required = ["js/launcher-ui.js"]
-    if services:
-        required.extend(
-            (
-                "service/index.js",
-                "service/artmode.js",
-                "service/home-mode.js",
-                "service/home-store.js",
-            )
-        )
+    required = ["js/launcher-ui.js", *services]
     for name in required:
         if launcher / name not in files:
             raise ValueError(f"Launcher is missing required runtime file {name}")

@@ -28,12 +28,14 @@ CLI_SPEC.loader.exec_module(cli_build)
 def launcher(tmp_path):
     root = tmp_path / "repo"
     app = root / "launcher"
-    for folder in ("css", "js", "service"):
+    for folder in ("css", "js", "service", "assets/fireplace"):
         (app / folder).mkdir(parents=True)
     (app / "config.xml").write_text(
         '<widget xmlns="http://www.w3.org/ns/widgets" '
         'xmlns:tizen="http://tizen.org/ns/widgets" version="2.3.0">'
-        '<tizen:application id="DclHome001.Home" package="DclHome001"/></widget>'
+        '<tizen:application id="DclHome001.Home" package="DclHome001"/>'
+        '<tizen:service id="DclHome001.Watcher">'
+        '<tizen:content src="service/index.js"/></tizen:service></widget>'
     )
     for filename in (
         "index.html",
@@ -44,6 +46,10 @@ def launcher(tmp_path):
         "service/artmode.js",
         "service/home-mode.js",
         "service/home-store.js",
+        "assets/fireplace/CREDITS.md",
+        "assets/fireplace/LICENSE.txt",
+        "assets/fireplace/MANIFEST.json",
+        "assets/fireplace/fire.gif",
     ):
         (app / filename).write_bytes(f"contents: {filename}".encode())
     (app / "release.json").write_text('{"min_cli_version": "2.2.0"}')
@@ -59,6 +65,9 @@ def launcher(tmp_path):
         (app / filename).write_text("must not ship")
     runtime = root / "dist/launcher"
     shutil.copytree(app, runtime)
+    (runtime / "service/index.js").write_text(
+        'require("./artmode");\nrequire("./home-mode");\nrequire("./home-store");\n'
+    )
     (runtime / "index.html").write_text(
         '<link rel="stylesheet" href="js/launcher-ui.css">'
         '<div id="home-root"></div><div id="settings-root"></div><script src="js/launcher-ui.js"></script>'
@@ -82,6 +91,10 @@ def test_launcher_is_unsigned_deterministic_and_has_verified_manifest(launcher, 
     assert first.read_bytes() == second.read_bytes()
     with zipfile.ZipFile(first) as archive:
         assert archive.namelist() == [
+            "assets/fireplace/CREDITS.md",
+            "assets/fireplace/LICENSE.txt",
+            "assets/fireplace/MANIFEST.json",
+            "assets/fireplace/fire.gif",
             "config.xml",
             "css/style.css",
             "icon.png",
@@ -158,6 +171,37 @@ def test_launcher_requires_background_service(launcher, tmp_path):
     (launcher / "dist/launcher/service/index.js").unlink()
     with pytest.raises(ValueError, match="missing required runtime file"):
         build.build_launcher(launcher, tmp_path / "dist")
+
+
+def test_launcher_ships_only_the_declared_service_and_its_imports(launcher, tmp_path):
+    (launcher / "dist/launcher/service/index.js").write_text('require("./home-mode");\n')
+    package = build.build_launcher(launcher, tmp_path / "dist")
+    with zipfile.ZipFile(package) as archive:
+        names = set(archive.namelist())
+    assert "service/index.js" in names
+    assert "service/home-mode.js" in names
+    assert "service/artmode.js" not in names
+    assert "service/home-store.js" not in names
+
+
+def test_control_only_launcher_omits_watcher_runtime(launcher, tmp_path):
+    manifest = (
+        '<widget xmlns="http://www.w3.org/ns/widgets" '
+        'xmlns:tizen="http://tizen.org/ns/widgets" version="2.3.0">'
+        '<tizen:application id="DclHome001.Home" package="DclHome001"/>'
+        '<tizen:service id="DclHome001.Watcher">'
+        '<tizen:content src="service/control.js"/></tizen:service></widget>'
+    )
+    (launcher / "launcher/config.xml").write_text(manifest)
+    (launcher / "dist/launcher/config.xml").write_text(manifest)
+    (launcher / "dist/launcher/service/control.js").write_text(
+        'require("./home-mode");\nrequire("./home-store");\n'
+    )
+    package = build.build_launcher(launcher, tmp_path / "dist")
+    with zipfile.ZipFile(package) as archive:
+        names = set(archive.namelist())
+    assert {"service/control.js", "service/home-mode.js", "service/home-store.js"} <= names
+    assert "service/index.js" not in names
 
 
 def test_launcher_ships_its_fonts_folder_with_each_family_license(launcher, tmp_path):

@@ -119,6 +119,7 @@ test("compilation preserves runtime scripts, CSS, service and app identity", () 
   }
   assert.deepEqual(readdirSync(path.join(output, "service")).sort(), [
     "artmode.js",
+    "control.js",
     "diagnostics-context.js",
     "diagnostics-store.js",
     "diagnostics.js",

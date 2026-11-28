@@ -31,6 +31,21 @@ def widget(version="2.2.0", app_id=releases.APP_ID, extra=None):
     return data.getvalue()
 
 
+def service_widget(version="2.2.0", service=None):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(
+            "config.xml",
+            '<widget xmlns="http://www.w3.org/ns/widgets" '
+            f'xmlns:tizen="http://tizen.org/ns/widgets" version="{version}">'
+            f'<tizen:application id="{releases.APP_ID}" package="DclHome001"/></widget>',
+        )
+        z.writestr("index.html", "runtime")
+        for path, content in service or ():
+            z.writestr(path, content)
+    return data.getvalue()
+
+
 def release(version="2.2.0", prefix="launcher-v", **fields):
     tag = prefix + version
     names = ["launcher-release.json", f"aerotizen-launcher-{version}.wgt"]
@@ -383,6 +398,23 @@ def test_archive_cannot_contain_symlinks_or_signatures():
         releases._check_package(widget(extra=[(entry, "../outside")]), "2.2.0")
     with pytest.raises(releases.ReleaseError, match="unsigned"):
         releases._check_package(widget(extra=[("author-signature.xml", "bad")]), "2.2.0")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        service_widget(),
+        service_widget(
+            service=(
+                ("service/control.js", 'require("./home-mode");\nrequire("./home-store");\n'),
+                ("service/home-mode.js", "runtime"),
+                ("service/home-store.js", "runtime"),
+            )
+        ),
+    ],
+)
+def test_archive_accepts_plain_and_control_only_launchers(data):
+    releases._check_package(data, "2.2.0")
 
 
 def test_archive_expanded_size_is_bounded(monkeypatch):

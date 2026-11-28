@@ -27,6 +27,7 @@ const SERVICE_ENTRIES = {
   "home-store": "service/openHomeStore.ts",
   "ip-control": "service/createIpControl.ts",
   artmode: "service/createArtMode.ts",
+  control: "service/control.ts",
   index: "service/index.ts",
 } as const;
 const EARLY_DIAGNOSTICS_ENTRY = "diagnostics/early.ts";

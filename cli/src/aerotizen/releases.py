@@ -266,11 +266,20 @@ def _check_package(data, version):
                 if path.name in ("author-signature.xml", "signature1.xml"):
                     raise ReleaseError("Expected an unsigned launcher package.")
                 names.add(name)
-            required = {"config.xml", "index.html", "service/index.js", "service/artmode.js"}
+            required = {"config.xml", "index.html"}
             if "service/index.js" in names:
-                watcher_source = package.read("service/index.js")
+                required.update(("service/index.js", "service/artmode.js"))
+                service_source = package.read("service/index.js")
                 for module in ("home-mode", "home-store"):
-                    if ("./" + module).encode() in watcher_source:
+                    if ("./" + module).encode() in service_source:
+                        required.add("service/" + module + ".js")
+            elif "service/control.js" in names:
+                # A control-only launcher has no watcher runtime, but still needs
+                # its persistent Home receipt modules for guarded native setup.
+                required.add("service/control.js")
+                service_source = package.read("service/control.js")
+                for module in ("home-mode", "home-store"):
+                    if ("./" + module).encode() in service_source:
                         required.add("service/" + module + ".js")
             if not required <= names:
                 raise ReleaseError("The launcher package is missing required application files.")

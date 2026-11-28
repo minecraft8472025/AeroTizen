@@ -4,16 +4,22 @@ Both Home options run on the TV after setup and work without root.
 
 | Option                         | What happens when you press Home                                                                                |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| **Plain app (3.5.6)**          | Home leaves AeroTizen like any other app. Reopen it from the Samsung app row.                                   |
+| **Plain app (3.5.6/3.5.7)**    | Home leaves AeroTizen like any other app. Reopen it from the Samsung app row.                                   |
 | **Watcher (default)**          | The background service detects a return to Samsung Home and reopens AeroTizen.                                  |
 | **Native Home (experimental)** | The TV routes Home directly to AeroTizen and the watcher stops. Startup support depends on the TV and firmware. |
 
 ## Plain app build
 
 Version `3.5.6` registers no Tizen service, does not prelaunch, and does not watch
-launched apps. Opening Netflix, YouTube or the fireplace still works normally;
-only automatic return on Home is removed. The watcher and Native Home guidance
-below applies to the other builds, not to this plain package.
+launched apps. Version `3.5.7` keeps exactly the same app behavior and adds only a
+control-only service plus the Native Home `main` app-control, so the CLI can
+guard backup/apply/restore. The service never watches apps, polls the TV API or
+relaunches the launcher. Opening Netflix, YouTube or the fireplace still works
+normally; only automatic return on Home is removed.
+
+The watcher guidance below applies to watcher builds. Native Home setup applies
+to `3.5.7`: it routes Home directly to the plain app, with no watcher behavior.
+Native Home remains unverified on Tizen 10, so save a backup before applying.
 
 ## Watcher limits
 
